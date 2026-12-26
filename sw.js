@@ -1,17 +1,88 @@
-const CACHE_NAME = 'myfichebilan-mfb-v131';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/logo-mfb.png', './icons/logo-512.png', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+
+const CACHE_NAME = "myfichebilan-site-v5";
+const ROOT = new URL("/", self.location.origin);
+
+self.addEventListener("install", event => {
+  event.waitUntil(self.skipWaiting());
 });
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+
+    await Promise.all(
+      keys
+        .filter(key =>
+          key.startsWith("myfichebilan-site-") &&
+          key !== CACHE_NAME
+        )
+        .map(key => caches.delete(key))
+    );
+
+    await self.clients.claim();
+  })());
 });
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE_NAME).then(c => c.put(req, res.clone())); return res; }).catch(() => caches.match(req).then(c => c || caches.match('./index.html'))));
-  } else {
-    event.respondWith(caches.match(req).then(c => c || fetch(req).then(res => { if (res.ok) caches.open(CACHE_NAME).then(cache => cache.put(req, res.clone())); return res; })));
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+
+        if (response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+        }
+
+        return response;
+      } catch {
+        const cached = await caches.match(request);
+
+        if (cached) return cached;
+
+        const fallbackPath = url.pathname.includes("/fiche-bilan/")
+          ? "/fiche-bilan/index.html"
+          : "/index.html";
+
+        const fallback = await caches.match(
+          new URL(fallbackPath, ROOT)
+        );
+
+        if (fallback) return fallback;
+
+        return new Response("Page indisponible hors connexion.", {
+          status: 503
+        });
+      }
+    })());
+
+    return;
   }
+
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(request);
+
+      if (response.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, response.clone());
+      }
+
+      return response;
+    } catch {
+      const cached = await caches.match(request);
+
+      if (cached) return cached;
+
+      throw new Error("Ressource indisponible hors connexion");
+    }
+  })());
 });
