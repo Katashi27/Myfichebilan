@@ -2,14 +2,14 @@
   "id": "./",
   "name": "My Fiche Bilan — FFSS 60",
   "short_name": "My Fiche Bilan",
-  "description": "Portail d’accès à My Fiche Bilan — FFSS 60, Les Sauveteurs de l’Oise.",
+  "description": "Application de fiche bilan — Les Sauveteurs de l’Oise, FFSS 60.",
   "lang": "fr-FR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b1c2b",
-  "theme_color": "#123b68",
+  "background_color": "#edf1f5",
+  "theme_color": "#173b70",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -21,7 +21,13 @@
       "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

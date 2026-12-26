@@ -1,5 +1,5 @@
-const CACHE_NAME = 'myportailbilan-mfb-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/logo-mfb.png', './icons/icon-192.png', './icons/icon-512.png', './apple-touch-icon.png'];
+const CACHE_NAME = 'myfichebilan-mfb-v131';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/logo-mfb.png', './icons/logo-512.png', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
