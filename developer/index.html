@@ -21,7 +21,7 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="loginStatus" class="status" role="status"></div>
 <div id="recoveryCard" class="hidden" style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
 <h3>Réinitialiser le mot de passe</h3>
-<p class="muted">Choisis un nouveau mot de passe pour ton compte administrateur. Ouvre le lien du dernier e-mail reçu : chaque nouveau lien remplace les précédents et les liens expirent.</p>
+<p class="muted">Choisis un nouveau mot de passe pour ton compte administrateur.</p>
 <label for="newPassword">Nouveau mot de passe</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8">
 <label for="confirmPassword">Confirmer le mot de passe</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8">
 <button id="updatePasswordBtn">Enregistrer le nouveau mot de passe</button>
@@ -50,8 +50,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 const $ = id => document.getElementById(id);
 let editingId = null;
 // Cette URL doit rester autorisée dans Supabase > Authentication > URL Configuration.
-// IMPORTANT : ce fichier doit être publié dans le dépôt GitHub à l'emplacement
-// developer/index.html afin que l'adresse /developer/ existe réellement.
+// Elle sera utilisable dès que developer/ sera publié sur le domaine de l'application.
 const RECOVERY_REDIRECT_URL = 'https://myfichebilan.ffss60.fr/developer/';
 function message(id,text,error=false){$(id).textContent=text;$(id).classList.toggle('error',error)}
 function isAdmin(user){return !!user && user.id===ADMIN_USER_ID}
@@ -91,7 +90,7 @@ $('loginBtn').addEventListener('click',async()=>{
 $('logoutBtn').addEventListener('click',async()=>{await db.auth.signOut();message('loginStatus','Tu es déconnecté.');});
 async function loadNotes(){
   message('notesStatus','Chargement des notes…');
-  const {data,error}=await db.from('Developer Note').select('id,title,content,status,created_at,updated_at').order('created_at',{ascending:false});
+  const {data,error}=await db.from('developer_notes').select('id,title,content,status,created_at,updated_at').order('created_at',{ascending:false});
   if(error){message('notesStatus','Lecture impossible : '+error.message,true);return}
   message('notesStatus',data.length?data.length+' note(s).':'Aucune note pour le moment.');
   $('notesList').innerHTML='';
@@ -101,23 +100,12 @@ $('saveNoteBtn').addEventListener('click',async()=>{
   const title=$('noteTitle').value.trim(),content=$('noteContent').value.trim();if(!title){message('notesStatus','Ajoute un titre à ta note.',true);return}
   const {data:{user}}=await db.auth.getUser();if(!isAdmin(user)){message('notesStatus','Session administrateur invalide.',true);return}
   const payload={title,content,user_id:user.id,updated_at:new Date().toISOString()};
-  const result=editingId?await db.from('Developer Note').update(payload).eq('id',editingId):await db.from('Developer Note').insert(payload);
+  const result=editingId?await db.from('developer_notes').update(payload).eq('id',editingId):await db.from('developer_notes').insert(payload);
   if(result.error){message('notesStatus','Enregistrement impossible : '+result.error.message,true);return}
   editingId=null;$('noteTitle').value='';$('noteContent').value='';$('saveNoteBtn').textContent='Ajouter la note';await loadNotes();message('notesStatus','Note enregistrée.');
 });
-async function deleteNote(id){if(!confirm('Supprimer définitivement cette note ?'))return;const {error}=await db.from('Developer Note').delete().eq('id',id);if(error){message('notesStatus','Suppression impossible : '+error.message,true);return}await loadNotes();message('notesStatus','Note supprimée.');}
+async function deleteNote(id){if(!confirm('Supprimer définitivement cette note ?'))return;const {error}=await db.from('developer_notes').delete().eq('id',id);if(error){message('notesStatus','Suppression impossible : '+error.message,true);return}await loadNotes();message('notesStatus','Note supprimée.');}
 let recoveryMode = false;
-
-// Affiche clairement les erreurs renvoyées dans l'URL par Supabase
-// (par exemple lorsqu'un ancien lien de réinitialisation a expiré).
-const urlParams = new URLSearchParams(window.location.search);
-const authErrorCode = urlParams.get('error_code');
-if (authErrorCode === 'otp_expired') {
-  message('loginStatus', 'Ce lien de réinitialisation a expiré ou a déjà été utilisé. Demande un nouveau lien, puis ouvre le dernier e-mail reçu.', true);
-} else if (urlParams.get('error')) {
-  message('loginStatus', 'Le lien de connexion ou de réinitialisation est invalide. Demande un nouveau lien.', true);
-}
-
 db.auth.onAuthStateChange((event,session)=>{
   // Ne pas lancer d'autres appels Supabase directement dans le callback auth.
   if(event==='PASSWORD_RECOVERY'){
