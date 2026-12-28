@@ -1,0 +1,26 @@
+{
+  "name": "MFB DEV",
+  "short_name": "MFB DEV",
+  "description": "Espace développeur de My Fiche Bilan — FFSS 60",
+  "lang": "fr-FR",
+  "start_url": "/developer/",
+  "scope": "/developer/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071321",
+  "theme_color": "#102b4d",
+  "icons": [
+    {
+      "src": "icons/mfb-dev-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/mfb-dev-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
