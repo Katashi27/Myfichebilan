@@ -412,7 +412,6 @@
 <button class="btn secondary" type="button" onclick="openInfo('helpDialog')">Mode d’emploi</button>
 <button class="btn secondary" type="button" onclick="openInfo('newsDialog')">Update</button>
 <button class="btn secondary" type="button" onclick="openInfo('contactDialog')">Contact</button>
-<a class="btn secondary" href="/developer/" aria-label="Ouvrir l’espace développeur">Espace développeur</a>
 <button class="btn danger" type="button" onclick="clearForm()">Effacer la fiche</button>
 </div>
 
@@ -789,4 +788,5 @@ if('serviceWorker' in navigator){
     }catch(error){console.warn('Mise à jour hors ligne indisponible',error);}
   });
 }
-</script></body></html>
+</script><script src="/maintenance-check.js"></script>
+</body></html>

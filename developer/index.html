@@ -49,7 +49,7 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="recoveryStatus" class="status" role="status"></div>
 </div></section>
 <section id="appCard" class="card hidden"><div class="row"><div><h2 style="margin:0">Tableau de bord développeur</h2><p id="accountLabel" class="muted"></p></div><div class="row" style="justify-content:flex-end;gap:8px"><a class="back-link" href="/fiche-bilan/">← Retour à la fiche bilan</a><button id="logoutBtn" class="secondary">Déconnexion</button></div></div>
-<div class="nav"><button class="active" data-tab="notes">Notes</button><button data-tab="maintenance" disabled title="À configurer après création de la table de paramètres">Maintenance (à préparer)</button></div>
+<div class="nav"><button class="active" type="button" data-tab="notes">Notes</button><button type="button" data-tab="maintenance">Maintenance</button></div>
 <div id="notesTab"><h2>Mes notes</h2><div class="warning">Les notes sont stockées dans Supabase. N’y inscris aucune donnée personnelle ou médicale de victime.</div>
 <label for="noteTitle">Titre</label><input id="noteTitle" maxlength="160" placeholder="Ex. Amélioration à prévoir">
 <label for="noteContent">Contenu</label><textarea id="noteContent" placeholder="Écris ta note ici…"></textarea>
@@ -57,6 +57,21 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="noteStatusPicker" class="note-status-picker" role="group" aria-label="Choisir le statut de la note"></div>
 <p class="note-status-help">Tu pourras aussi changer le statut directement depuis chaque note.</p>
 <button id="saveNoteBtn">Ajouter la note</button><div id="notesStatus" class="status" role="status"></div><div id="notesList"></div></div>
+<div id="maintenanceTab" class="hidden">
+<h2>Gestion de la maintenance</h2>
+<div class="warning">Lorsque la maintenance est activée, le portail d’accueil et la fiche bilan affichent la page de maintenance. L’espace développeur reste accessible pour te permettre de rétablir le site.</div>
+<div class="card" style="background:#0d2440;margin-top:16px">
+<div class="row"><div><h3 style="margin:0 0 5px">État du site</h3><p class="muted" style="margin:0">État actuellement enregistré dans Supabase</p></div><strong id="maintenanceState" class="note-status-badge">Vérification…</strong></div>
+<p id="maintenanceDescription" class="muted">Récupération du statut de maintenance…</p>
+<div class="row" style="justify-content:flex-start">
+<button id="enableMaintenanceBtn" class="danger" type="button">Activer la maintenance</button>
+<button id="disableMaintenanceBtn" type="button">Désactiver la maintenance</button>
+<button id="refreshMaintenanceBtn" class="secondary" type="button">Actualiser l’état</button>
+</div>
+<div id="maintenanceStatus" class="status" role="status" aria-live="polite"></div>
+</div>
+<p class="muted">Conseil : active la maintenance avant une intervention technique, puis désactive-la lorsque les vérifications sont terminées.</p>
+</div>
 </section>
 
 </main>
@@ -73,6 +88,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 const $ = id => document.getElementById(id);
 let editingId = null;
+let maintenanceEnabled = false;
 const NOTE_STATUSES = ['À étudier', 'En cours', 'Fait', 'Terminé', 'Abandonné', 'Refusé'];
 let selectedNoteStatus = 'À étudier';
 // Cette URL doit rester autorisée dans Supabase > Authentication > URL Configuration.
@@ -83,7 +99,7 @@ function isAdmin(user){return !!user && user.id===ADMIN_USER_ID}
 async function showSession(session){
   if(!session){$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');return}
   if(!isAdmin(session.user)){await db.auth.signOut();$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');message('loginStatus','Ce compte n’est pas autorisé à accéder à l’espace développeur.',true);return}
-  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();
+  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();await loadMaintenanceStatus();
 }
 $('forgotBtn').addEventListener('click',async()=>{
   const email=$('email').value.trim();
@@ -170,6 +186,57 @@ async function updateNoteStatus(id,status){
   if(error){message('notesStatus','Mise à jour du statut impossible : '+error.message,true);return;}
   await loadNotes();message('notesStatus','Statut mis à jour : '+status+'.');
 }
+
+// Navigation entre les onglets du tableau de bord.
+document.querySelectorAll('.nav [data-tab]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    const tab=button.dataset.tab;
+    document.querySelectorAll('.nav [data-tab]').forEach(item=>item.classList.toggle('active',item===button));
+    $('notesTab').classList.toggle('hidden',tab!=='notes');
+    $('maintenanceTab').classList.toggle('hidden',tab!=='maintenance');
+    if(tab==='maintenance') loadMaintenanceStatus();
+  });
+});
+function renderMaintenanceState(enabled){
+  maintenanceEnabled=!!enabled;
+  const badge=$('maintenanceState');
+  badge.textContent=maintenanceEnabled?'MAINTENANCE ACTIVÉE':'SITE EN LIGNE';
+  badge.style.background=maintenanceEnabled?'#8a3030':'#205b43';
+  badge.style.color='#fff';
+  $('maintenanceDescription').textContent=maintenanceEnabled
+    ?'Le portail et la fiche bilan affichent actuellement la page de maintenance. L’espace développeur reste accessible.'
+    :'Le portail et la fiche bilan sont actuellement accessibles normalement.';
+  $('enableMaintenanceBtn').disabled=maintenanceEnabled;
+  $('disableMaintenanceBtn').disabled=!maintenanceEnabled;
+}
+async function loadMaintenanceStatus(){
+  $('refreshMaintenanceBtn').disabled=true;
+  message('maintenanceStatus','Lecture du réglage de maintenance…');
+  const {data,error}=await db.from('site_settings').select('maintenance_enabled,updated_at,updated_by').eq('id',1).maybeSingle();
+  $('refreshMaintenanceBtn').disabled=false;
+  if(error||!data){message('maintenanceStatus','Impossible de lire le réglage : '+(error?.message||'aucune configuration trouvée'),true);return;}
+  renderMaintenanceState(data.maintenance_enabled);
+  message('maintenanceStatus',data.updated_at?'Dernière modification : '+new Date(data.updated_at).toLocaleString('fr-FR'):'État récupéré.');
+}
+async function setMaintenance(enabled){
+  const action=enabled?'ACTIVER':'DÉSACTIVER';
+  const promptText=enabled
+    ?'Activer la maintenance ? Le portail et la fiche bilan deviendront indisponibles pour les utilisateurs.'
+    :'Désactiver la maintenance ? Le portail et la fiche bilan redeviendront accessibles.';
+  if(!confirm(promptText))return;
+  $('enableMaintenanceBtn').disabled=true;$('disableMaintenanceBtn').disabled=true;
+  message('maintenanceStatus',enabled?'Activation de la maintenance…':'Réouverture du site…');
+  const {data:{user},error:userError}=await db.auth.getUser();
+  if(userError||!isAdmin(user)){message('maintenanceStatus','Session administrateur invalide. Action refusée.',true);await loadMaintenanceStatus();return;}
+  const {error}=await db.from('site_settings').update({maintenance_enabled:enabled,updated_at:new Date().toISOString(),updated_by:user.id}).eq('id',1);
+  if(error){message('maintenanceStatus','Modification impossible : '+error.message,true);await loadMaintenanceStatus();return;}
+  await loadMaintenanceStatus();
+  message('maintenanceStatus',enabled?'Maintenance activée. Le portail et la fiche bilan seront bloqués après intégration du contrôle sur ces pages.':'Maintenance désactivée. Le site est réglé pour redevenir accessible.');
+}
+$('enableMaintenanceBtn').addEventListener('click',()=>setMaintenance(true));
+$('disableMaintenanceBtn').addEventListener('click',()=>setMaintenance(false));
+$('refreshMaintenanceBtn').addEventListener('click',loadMaintenanceStatus);
+
 $('saveNoteBtn').addEventListener('click',async()=>{
   const title=$('noteTitle').value.trim(),content=$('noteContent').value.trim();if(!title){message('notesStatus','Ajoute un titre à ta note.',true);return}
   const {data:{user}}=await db.auth.getUser();if(!isAdmin(user)){message('notesStatus','Session administrateur invalide.',true);return}
@@ -205,18 +272,4 @@ db.auth.getSession().then(({data,error})=>{
   if(error){message('loginStatus','Impossible de vérifier la session : '+error.message,true);return;}
   if(!recoveryMode) showSession(data.session);
 });
-</script>
-<script>
-// Enregistre le service worker unique du site et vérifie sa mise à jour à l’ouverture.
-// Le service worker racine applique la même stratégie réseau que le portail et la fiche bilan.
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', async () => {
-    try {
-      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-      await registration.update();
-    } catch (error) {
-      console.warn('Vérification des mises à jour indisponible :', error);
-    }
-  });
-}
 </script></body></html>
