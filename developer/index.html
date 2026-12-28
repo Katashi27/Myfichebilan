@@ -9,6 +9,25 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(rgba(5,16,29,.72),rgba(5,16,29,.82)),url('fond-secouristes.webp') center center / cover fixed no-repeat;background-color:#071321;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);padding:24px}
 main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14px;margin:10px 0 26px}.brand img{width:64px;height:64px;object-fit:contain}.brand h1{font-size:clamp(22px,4vw,30px);margin:0}.brand p{margin:2px 0;color:var(--muted)}
 .card{background:rgba(19,45,75,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 48px #0005;margin:14px 0}.hidden{display:none!important}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea{width:100%;border:1px solid #58708a;border-radius:9px;padding:12px;background:#071a2d;color:white;font:inherit}textarea{min-height:120px;resize:vertical}button{border:0;border-radius:9px;padding:11px 15px;font-weight:750;cursor:pointer;background:var(--yellow);color:#15263a;margin:8px 8px 0 0}button.secondary{background:#dce7f1;color:#10243a}button.danger{background:#8c3030;color:white}button:disabled{opacity:.55;cursor:not-allowed}.muted{color:var(--muted);font-size:13px}.status{min-height:24px;margin-top:12px;color:var(--green)}.status.error{color:var(--red)}.nav{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}.nav button.active{outline:2px solid white}.note{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#0d2440}.note h3{margin:0 0 5px}.note p{white-space:pre-wrap;margin:8px 0}.note small{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.warning{border-left:4px solid var(--yellow);padding:10px 12px;background:#342f1a;border-radius:6px;color:#fff0bd;font-size:13px}
+.note-status-picker{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 4px}
+.note-status-btn{margin:0;padding:8px 11px;border:1px solid #58708a;background:#193957;color:#eaf2fa;font-size:13px;border-radius:999px}
+.note-status-btn[aria-pressed="true"]{outline:2px solid #fff;outline-offset:1px;font-weight:800}
+.note-status-btn[data-status="À étudier"]{background:#244d70;color:#e2f2ff}
+.note-status-btn[data-status="En cours"]{background:#6b5018;color:#fff0bd}
+.note-status-btn[data-status="Fait"]{background:#205b43;color:#d9ffea}
+.note-status-btn[data-status="Abandonné"]{background:#71363d;color:#ffe1e4}
+.note-status-btn[data-status="Refusé"]{background:#8a3030;color:#fff0f0}
+.note-status-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.note-status-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid #ffffff30}
+.note-status-badge[data-status="À étudier"]{background:#244d70;color:#e2f2ff}
+.note-status-badge[data-status="En cours"]{background:#6b5018;color:#fff0bd}
+.note-status-badge[data-status="Fait"]{background:#205b43;color:#d9ffea}
+.note-status-badge[data-status="Abandonné"]{background:#71363d;color:#ffe1e4}
+.note-status-badge[data-status="Refusé"]{background:#8a3030;color:#fff0f0}
+.note-status-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.note-status-actions .note-status-btn{font-size:12px;padding:6px 9px}
+.note-status-help{font-size:13px;color:var(--muted);margin:4px 0 8px}
+
 </style>
 </head>
 <body><main>
@@ -32,6 +51,9 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="notesTab"><h2>Mes notes</h2><div class="warning">Les notes sont stockées dans Supabase. N’y inscris aucune donnée personnelle ou médicale de victime.</div>
 <label for="noteTitle">Titre</label><input id="noteTitle" maxlength="160" placeholder="Ex. Amélioration à prévoir">
 <label for="noteContent">Contenu</label><textarea id="noteContent" placeholder="Écris ta note ici…"></textarea>
+<label>Statut de la note</label>
+<div id="noteStatusPicker" class="note-status-picker" role="group" aria-label="Choisir le statut de la note"></div>
+<p class="note-status-help">Tu pourras aussi changer le statut directement depuis chaque note.</p>
 <button id="saveNoteBtn">Ajouter la note</button><div id="notesStatus" class="status" role="status"></div><div id="notesList"></div></div>
 </section>
 
@@ -49,6 +71,8 @@ const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 const $ = id => document.getElementById(id);
 let editingId = null;
+const NOTE_STATUSES = ['À étudier', 'En cours', 'Fait', 'Abandonné', 'Refusé'];
+let selectedNoteStatus = 'À étudier';
 // Cette URL doit rester autorisée dans Supabase > Authentication > URL Configuration.
 // Elle sera utilisable dès que developer/ sera publié sur le domaine de l'application.
 const RECOVERY_REDIRECT_URL = 'https://myfichebilan.ffss60.fr/developer/';
@@ -88,21 +112,69 @@ $('loginBtn').addEventListener('click',async()=>{
   if(error){message('loginStatus','Connexion impossible : '+error.message,true);return}await showSession(data.session);
 });
 $('logoutBtn').addEventListener('click',async()=>{await db.auth.signOut();message('loginStatus','Tu es déconnecté.');});
+function statusButton(status, selected, className='note-status-btn'){
+  const button=document.createElement('button');
+  button.type='button';button.className=className;button.dataset.status=status;
+  button.textContent=status;button.setAttribute('aria-pressed',String(selected));
+  return button;
+}
+function renderNoteStatusPicker(){
+  const picker=$('noteStatusPicker');picker.innerHTML='';
+  for(const status of NOTE_STATUSES){
+    const button=statusButton(status,status===selectedNoteStatus);
+    button.addEventListener('click',()=>{selectedNoteStatus=status;renderNoteStatusPicker();});
+    picker.append(button);
+  }
+}
+function resetNoteForm(){
+  editingId=null;selectedNoteStatus='À étudier';$('noteTitle').value='';$('noteContent').value='';
+  $('saveNoteBtn').textContent='Ajouter la note';renderNoteStatusPicker();
+}
 async function loadNotes(){
   message('notesStatus','Chargement des notes…');
   const {data,error}=await db.from('developer_notes').select('id,title,content,status,created_at,updated_at').order('created_at',{ascending:false});
   if(error){message('notesStatus','Lecture impossible : '+error.message,true);return}
   message('notesStatus',data.length?data.length+' note(s).':'Aucune note pour le moment.');
   $('notesList').innerHTML='';
-  for(const note of data){const article=document.createElement('article');article.className='note';const h=document.createElement('h3');h.textContent=note.title||'Sans titre';const p=document.createElement('p');p.textContent=note.content||'';const small=document.createElement('small');small.textContent=note.created_at?'Créée le '+new Date(note.created_at).toLocaleString('fr-FR'):'';const edit=document.createElement('button');edit.className='secondary';edit.textContent='Modifier';edit.addEventListener('click',()=>{editingId=note.id;$('noteTitle').value=note.title||'';$('noteContent').value=note.content||'';$('saveNoteBtn').textContent='Enregistrer les modifications';window.scrollTo({top:0,behavior:'smooth'});});const del=document.createElement('button');del.className='danger';del.textContent='Supprimer';del.addEventListener('click',()=>deleteNote(note.id));article.append(h,p,small,document.createElement('br'),edit,del);$('notesList').append(article)}
+  for(const note of data){
+    const currentStatus=note.status==='Terminé'?'Fait':(NOTE_STATUSES.includes(note.status)?note.status:'À étudier');
+    const article=document.createElement('article');article.className='note';
+    const h=document.createElement('h3');h.textContent=note.title||'Sans titre';
+    const badge=document.createElement('span');badge.className='note-status-badge';badge.dataset.status=currentStatus;badge.textContent=currentStatus;
+    const statusLine=document.createElement('div');statusLine.className='note-status-line';
+    const statusLabel=document.createElement('small');statusLabel.textContent='Statut :';statusLine.append(statusLabel,badge);
+    const p=document.createElement('p');p.textContent=note.content||'';
+    const small=document.createElement('small');small.textContent=note.created_at?'Créée le '+new Date(note.created_at).toLocaleString('fr-FR'):'';
+    const statusActions=document.createElement('div');statusActions.className='note-status-actions';
+    for(const status of NOTE_STATUSES){
+      const button=statusButton(status,status===currentStatus);
+      button.title='Définir le statut : '+status;
+      button.addEventListener('click',()=>updateNoteStatus(note.id,status));
+      statusActions.append(button);
+    }
+    const edit=document.createElement('button');edit.className='secondary';edit.textContent='Modifier';
+    edit.addEventListener('click',()=>{
+      editingId=note.id;$('noteTitle').value=note.title||'';$('noteContent').value=note.content||'';
+      selectedNoteStatus=currentStatus;renderNoteStatusPicker();$('saveNoteBtn').textContent='Enregistrer les modifications';
+      window.scrollTo({top:0,behavior:'smooth'});
+    });
+    const del=document.createElement('button');del.className='danger';del.textContent='Supprimer';del.addEventListener('click',()=>deleteNote(note.id));
+    article.append(h,statusLine,p,small,statusActions,edit,del);$('notesList').append(article);
+  }
+}
+async function updateNoteStatus(id,status){
+  if(!NOTE_STATUSES.includes(status))return;
+  const {error}=await db.from('developer_notes').update({status,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error){message('notesStatus','Mise à jour du statut impossible : '+error.message,true);return;}
+  await loadNotes();message('notesStatus','Statut mis à jour : '+status+'.');
 }
 $('saveNoteBtn').addEventListener('click',async()=>{
   const title=$('noteTitle').value.trim(),content=$('noteContent').value.trim();if(!title){message('notesStatus','Ajoute un titre à ta note.',true);return}
   const {data:{user}}=await db.auth.getUser();if(!isAdmin(user)){message('notesStatus','Session administrateur invalide.',true);return}
-  const payload={title,content,user_id:user.id,updated_at:new Date().toISOString()};
+  const payload={title,content,status:selectedNoteStatus,user_id:user.id,updated_at:new Date().toISOString()};
   const result=editingId?await db.from('developer_notes').update(payload).eq('id',editingId):await db.from('developer_notes').insert(payload);
   if(result.error){message('notesStatus','Enregistrement impossible : '+result.error.message,true);return}
-  editingId=null;$('noteTitle').value='';$('noteContent').value='';$('saveNoteBtn').textContent='Ajouter la note';await loadNotes();message('notesStatus','Note enregistrée.');
+  resetNoteForm();await loadNotes();message('notesStatus','Note enregistrée.');
 });
 async function deleteNote(id){if(!confirm('Supprimer définitivement cette note ?'))return;const {error}=await db.from('developer_notes').delete().eq('id',id);if(error){message('notesStatus','Suppression impossible : '+error.message,true);return}await loadNotes();message('notesStatus','Note supprimée.');}
 let recoveryMode = false;
@@ -124,6 +196,8 @@ db.auth.onAuthStateChange((event,session)=>{
   }
   if(!recoveryMode) setTimeout(()=>showSession(session),0);
 });
+// Initialise le statut par défaut du formulaire.
+renderNoteStatusPicker();
 // Supabase détecte le code de récupération dans l'URL et échange le code contre une session.
 db.auth.getSession().then(({data,error})=>{
   if(error){message('loginStatus','Impossible de vérifier la session : '+error.message,true);return;}
