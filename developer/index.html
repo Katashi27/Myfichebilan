@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b4d">
+<title>Espace développeur — My Fiche Bilan</title>
+<style>
+:root{color-scheme:dark;--navy:#0b1d33;--panel:#132d4b;--blue:#1c4774;--yellow:#ffd447;--text:#f4f7fb;--muted:#b9c7d7;--line:#31506e;--red:#ffb6b6;--green:#a8efc1}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(rgba(5,16,29,.72),rgba(5,16,29,.82)),url('fond-secouristes.webp') center center / cover fixed no-repeat;background-color:#071321;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);padding:24px}
+main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14px;margin:10px 0 26px}.brand img{width:64px;height:64px;object-fit:contain}.brand h1{font-size:clamp(22px,4vw,30px);margin:0}.brand p{margin:2px 0;color:var(--muted)}
+.card{background:rgba(19,45,75,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 48px #0005;margin:14px 0}.hidden{display:none!important}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea{width:100%;border:1px solid #58708a;border-radius:9px;padding:12px;background:#071a2d;color:white;font:inherit}textarea{min-height:120px;resize:vertical}button{border:0;border-radius:9px;padding:11px 15px;font-weight:750;cursor:pointer;background:var(--yellow);color:#15263a;margin:8px 8px 0 0}button.secondary{background:#dce7f1;color:#10243a}button.danger{background:#8c3030;color:white}button:disabled{opacity:.55;cursor:not-allowed}.muted{color:var(--muted);font-size:13px}.status{min-height:24px;margin-top:12px;color:var(--green)}.status.error{color:var(--red)}.nav{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}.nav button.active{outline:2px solid white}.note{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#0d2440}.note h3{margin:0 0 5px}.note p{white-space:pre-wrap;margin:8px 0}.note small{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.warning{border-left:4px solid var(--yellow);padding:10px 12px;background:#342f1a;border-radius:6px;color:#fff0bd;font-size:13px}
+</style>
+</head>
+<body><main>
+<header class="brand"><img src="../assets/logo-mfb.png" alt="Logo My Fiche Bilan" onerror="this.style.display='none'"><div><h1>My Fiche Bilan</h1><p>Les Sauveteurs de l’Oise — FFSS 60 · Espace développeur</p></div></header>
+<section id="loginCard" class="card"><h2>Connexion développeur</h2>
+<label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="loginBtn">Se connecter</button>
+<button id="forgotBtn" class="secondary" type="button">Mot de passe oublié ?</button>
+<div id="loginStatus" class="status" role="status"></div>
+<div id="recoveryCard" class="hidden" style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
+<h3>Réinitialiser le mot de passe</h3>
+<p class="muted">Choisis un nouveau mot de passe pour ton compte administrateur. Ouvre le lien du dernier e-mail reçu : chaque nouveau lien remplace les précédents et les liens expirent.</p>
+<label for="newPassword">Nouveau mot de passe</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8">
+<label for="confirmPassword">Confirmer le mot de passe</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8">
+<button id="updatePasswordBtn">Enregistrer le nouveau mot de passe</button>
+<div id="recoveryStatus" class="status" role="status"></div>
+</div></section>
+<section id="appCard" class="card hidden"><div class="row"><div><h2 style="margin:0">Tableau de bord développeur</h2><p id="accountLabel" class="muted"></p></div><button id="logoutBtn" class="secondary">Déconnexion</button></div>
+<div class="nav"><button class="active" data-tab="notes">Notes</button><button data-tab="maintenance" disabled title="À configurer après création de la table de paramètres">Maintenance (à préparer)</button></div>
+<div id="notesTab"><h2>Mes notes</h2><div class="warning">Les notes sont stockées dans Supabase. N’y inscris aucune donnée personnelle ou médicale de victime.</div>
+<label for="noteTitle">Titre</label><input id="noteTitle" maxlength="160" placeholder="Ex. Amélioration à prévoir">
+<label for="noteContent">Contenu</label><textarea id="noteContent" placeholder="Écris ta note ici…"></textarea>
+<button id="saveNoteBtn">Ajouter la note</button><div id="notesStatus" class="status" role="status"></div><div id="notesList"></div></div>
+</section>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Configuration publique du projet Supabase. La publishable key n'est pas une clé secrète.
+const SUPABASE_URL = 'https://kfxcbddptwluublejskz.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Q7TuSKSy-fLBzdKGdXyGVQ_s268aKrh';
+// Seul cet identifiant est autorisé à ouvrir l'interface développeur.
+const ADMIN_USER_ID = '44f8dfa8-c8d3-4313-bbea-1a6fb5ac775e';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+});
+const $ = id => document.getElementById(id);
+let editingId = null;
+// Cette URL doit rester autorisée dans Supabase > Authentication > URL Configuration.
+// IMPORTANT : ce fichier doit être publié dans le dépôt GitHub à l'emplacement
+// developer/index.html afin que l'adresse /developer/ existe réellement.
+const RECOVERY_REDIRECT_URL = 'https://myfichebilan.ffss60.fr/developer/';
+function message(id,text,error=false){$(id).textContent=text;$(id).classList.toggle('error',error)}
+function isAdmin(user){return !!user && user.id===ADMIN_USER_ID}
+async function showSession(session){
+  if(!session){$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');return}
+  if(!isAdmin(session.user)){await db.auth.signOut();$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');message('loginStatus','Ce compte n’est pas autorisé à accéder à l’espace développeur.',true);return}
+  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();
+}
+$('forgotBtn').addEventListener('click',async()=>{
+  const email=$('email').value.trim();
+  if(!email){message('loginStatus','Renseigne ton adresse e-mail avant de demander la réinitialisation.',true);$('email').focus();return}
+  $('forgotBtn').disabled=true;message('loginStatus','Envoi du lien de réinitialisation…');
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:RECOVERY_REDIRECT_URL});
+  $('forgotBtn').disabled=false;
+  if(error){message('loginStatus','Envoi impossible : '+error.message,true);return}
+  message('loginStatus','Si cette adresse correspond à un compte, un e-mail de réinitialisation va être envoyé. Vérifie aussi tes courriers indésirables.');
+});
+$('updatePasswordBtn').addEventListener('click',async()=>{
+  const password=$('newPassword').value,confirm=$('confirmPassword').value;
+  if(password.length<8){message('recoveryStatus','Choisis un mot de passe de 8 caractères minimum.',true);return}
+  if(password!==confirm){message('recoveryStatus','Les deux mots de passe ne correspondent pas.',true);return}
+  $('updatePasswordBtn').disabled=true;message('recoveryStatus','Mise à jour du mot de passe…');
+  const {data,error}=await db.auth.updateUser({password});
+  $('updatePasswordBtn').disabled=false;
+  if(error){message('recoveryStatus','Modification impossible : '+error.message,true);return}
+  $('newPassword').value='';$('confirmPassword').value='';$('recoveryCard').classList.add('hidden');
+  message('loginStatus','Mot de passe modifié. Tu peux maintenant te connecter.');
+  if(data.user){const {error:signOutError}=await db.auth.signOut();}
+});
+$('loginBtn').addEventListener('click',async()=>{
+  const email=$('email').value.trim(),password=$('password').value;
+  if(!email||!password){message('loginStatus','Renseigne ton adresse e-mail et ton mot de passe.',true);return}
+  $('loginBtn').disabled=true;message('loginStatus','Connexion en cours…');
+  const {data,error}=await db.auth.signInWithPassword({email,password});$('loginBtn').disabled=false;
+  if(error){message('loginStatus','Connexion impossible : '+error.message,true);return}await showSession(data.session);
+});
+$('logoutBtn').addEventListener('click',async()=>{await db.auth.signOut();message('loginStatus','Tu es déconnecté.');});
+async function loadNotes(){
+  message('notesStatus','Chargement des notes…');
+  const {data,error}=await db.from('Developer Note').select('id,title,content,status,created_at,updated_at').order('created_at',{ascending:false});
+  if(error){message('notesStatus','Lecture impossible : '+error.message,true);return}
+  message('notesStatus',data.length?data.length+' note(s).':'Aucune note pour le moment.');
+  $('notesList').innerHTML='';
+  for(const note of data){const article=document.createElement('article');article.className='note';const h=document.createElement('h3');h.textContent=note.title||'Sans titre';const p=document.createElement('p');p.textContent=note.content||'';const small=document.createElement('small');small.textContent=note.created_at?'Créée le '+new Date(note.created_at).toLocaleString('fr-FR'):'';const edit=document.createElement('button');edit.className='secondary';edit.textContent='Modifier';edit.addEventListener('click',()=>{editingId=note.id;$('noteTitle').value=note.title||'';$('noteContent').value=note.content||'';$('saveNoteBtn').textContent='Enregistrer les modifications';window.scrollTo({top:0,behavior:'smooth'});});const del=document.createElement('button');del.className='danger';del.textContent='Supprimer';del.addEventListener('click',()=>deleteNote(note.id));article.append(h,p,small,document.createElement('br'),edit,del);$('notesList').append(article)}
+}
+$('saveNoteBtn').addEventListener('click',async()=>{
+  const title=$('noteTitle').value.trim(),content=$('noteContent').value.trim();if(!title){message('notesStatus','Ajoute un titre à ta note.',true);return}
+  const {data:{user}}=await db.auth.getUser();if(!isAdmin(user)){message('notesStatus','Session administrateur invalide.',true);return}
+  const payload={title,content,user_id:user.id,updated_at:new Date().toISOString()};
+  const result=editingId?await db.from('Developer Note').update(payload).eq('id',editingId):await db.from('Developer Note').insert(payload);
+  if(result.error){message('notesStatus','Enregistrement impossible : '+result.error.message,true);return}
+  editingId=null;$('noteTitle').value='';$('noteContent').value='';$('saveNoteBtn').textContent='Ajouter la note';await loadNotes();message('notesStatus','Note enregistrée.');
+});
+async function deleteNote(id){if(!confirm('Supprimer définitivement cette note ?'))return;const {error}=await db.from('Developer Note').delete().eq('id',id);if(error){message('notesStatus','Suppression impossible : '+error.message,true);return}await loadNotes();message('notesStatus','Note supprimée.');}
+let recoveryMode = false;
+
+// Affiche clairement les erreurs renvoyées dans l'URL par Supabase
+// (par exemple lorsqu'un ancien lien de réinitialisation a expiré).
+const urlParams = new URLSearchParams(window.location.search);
+const authErrorCode = urlParams.get('error_code');
+if (authErrorCode === 'otp_expired') {
+  message('loginStatus', 'Ce lien de réinitialisation a expiré ou a déjà été utilisé. Demande un nouveau lien, puis ouvre le dernier e-mail reçu.', true);
+} else if (urlParams.get('error')) {
+  message('loginStatus', 'Le lien de connexion ou de réinitialisation est invalide. Demande un nouveau lien.', true);
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+  // Ne pas lancer d'autres appels Supabase directement dans le callback auth.
+  if(event==='PASSWORD_RECOVERY'){
+    recoveryMode = true;
+    setTimeout(()=>{
+      $('loginCard').classList.remove('hidden');
+      $('appCard').classList.add('hidden');
+      $('recoveryCard').classList.remove('hidden');
+      message('loginStatus','Lien de réinitialisation validé. Choisis ton nouveau mot de passe.');
+    },0);
+    return;
+  }
+  if(event==='SIGNED_OUT'){
+    recoveryMode = false;
+    $('recoveryCard').classList.add('hidden');
+  }
+  if(!recoveryMode) setTimeout(()=>showSession(session),0);
+});
+// Supabase détecte le code de récupération dans l'URL et échange le code contre une session.
+db.auth.getSession().then(({data,error})=>{
+  if(error){message('loginStatus','Impossible de vérifier la session : '+error.message,true);return;}
+  if(!recoveryMode) showSession(data.session);
+});
+</script></body></html>
