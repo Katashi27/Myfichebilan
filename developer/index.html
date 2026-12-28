@@ -8,13 +8,14 @@
 :root{color-scheme:dark;--navy:#0b1d33;--panel:#132d4b;--blue:#1c4774;--yellow:#ffd447;--text:#f4f7fb;--muted:#b9c7d7;--line:#31506e;--red:#ffb6b6;--green:#a8efc1}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(rgba(5,16,29,.72),rgba(5,16,29,.82)),url('fond-secouristes.webp') center center / cover fixed no-repeat;background-color:#071321;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);padding:24px}
 main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14px;margin:10px 0 26px}.brand img{width:64px;height:64px;object-fit:contain}.brand h1{font-size:clamp(22px,4vw,30px);margin:0}.brand p{margin:2px 0;color:var(--muted)}
-.card{background:rgba(19,45,75,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 48px #0005;margin:14px 0}.hidden{display:none!important}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea{width:100%;border:1px solid #58708a;border-radius:9px;padding:12px;background:#071a2d;color:white;font:inherit}textarea{min-height:120px;resize:vertical}button{border:0;border-radius:9px;padding:11px 15px;font-weight:750;cursor:pointer;background:var(--yellow);color:#15263a;margin:8px 8px 0 0}button.secondary{background:#dce7f1;color:#10243a}button.danger{background:#8c3030;color:white}button:disabled{opacity:.55;cursor:not-allowed}.muted{color:var(--muted);font-size:13px}.status{min-height:24px;margin-top:12px;color:var(--green)}.status.error{color:var(--red)}.nav{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}.nav button.active{outline:2px solid white}.note{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#0d2440}.note h3{margin:0 0 5px}.note p{white-space:pre-wrap;margin:8px 0}.note small{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.warning{border-left:4px solid var(--yellow);padding:10px 12px;background:#342f1a;border-radius:6px;color:#fff0bd;font-size:13px}
+.card{background:rgba(19,45,75,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 48px #0005;margin:14px 0}.hidden{display:none!important}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea{width:100%;border:1px solid #58708a;border-radius:9px;padding:12px;background:#071a2d;color:white;font:inherit}textarea{min-height:120px;resize:vertical}button{border:0;border-radius:9px;padding:11px 15px;font-weight:750;cursor:pointer;background:var(--yellow);color:#15263a;margin:8px 8px 0 0}button.secondary{background:#dce7f1;color:#10243a}button.danger{background:#8c3030;color:white}button:disabled{opacity:.55;cursor:not-allowed}.back-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:9px;padding:11px 15px;font-weight:750;background:var(--yellow);color:#15263a;margin:8px 8px 0 0;white-space:nowrap}.back-link:hover{filter:brightness(1.06)}.muted{color:var(--muted);font-size:13px}.status{min-height:24px;margin-top:12px;color:var(--green)}.status.error{color:var(--red)}.nav{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}.nav button.active{outline:2px solid white}.note{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#0d2440}.note h3{margin:0 0 5px}.note p{white-space:pre-wrap;margin:8px 0}.note small{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.warning{border-left:4px solid var(--yellow);padding:10px 12px;background:#342f1a;border-radius:6px;color:#fff0bd;font-size:13px}
 .note-status-picker{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 4px}
 .note-status-btn{margin:0;padding:8px 11px;border:1px solid #58708a;background:#193957;color:#eaf2fa;font-size:13px;border-radius:999px}
 .note-status-btn[aria-pressed="true"]{outline:2px solid #fff;outline-offset:1px;font-weight:800}
 .note-status-btn[data-status="À étudier"]{background:#244d70;color:#e2f2ff}
 .note-status-btn[data-status="En cours"]{background:#6b5018;color:#fff0bd}
 .note-status-btn[data-status="Fait"]{background:#205b43;color:#d9ffea}
+.note-status-btn[data-status="Terminé"]{background:#17634e;color:#d9ffea}
 .note-status-btn[data-status="Abandonné"]{background:#71363d;color:#ffe1e4}
 .note-status-btn[data-status="Refusé"]{background:#8a3030;color:#fff0f0}
 .note-status-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
@@ -22,6 +23,7 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 .note-status-badge[data-status="À étudier"]{background:#244d70;color:#e2f2ff}
 .note-status-badge[data-status="En cours"]{background:#6b5018;color:#fff0bd}
 .note-status-badge[data-status="Fait"]{background:#205b43;color:#d9ffea}
+.note-status-badge[data-status="Terminé"]{background:#17634e;color:#d9ffea}
 .note-status-badge[data-status="Abandonné"]{background:#71363d;color:#ffe1e4}
 .note-status-badge[data-status="Refusé"]{background:#8a3030;color:#fff0f0}
 .note-status-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -46,7 +48,7 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <button id="updatePasswordBtn">Enregistrer le nouveau mot de passe</button>
 <div id="recoveryStatus" class="status" role="status"></div>
 </div></section>
-<section id="appCard" class="card hidden"><div class="row"><div><h2 style="margin:0">Tableau de bord développeur</h2><p id="accountLabel" class="muted"></p></div><button id="logoutBtn" class="secondary">Déconnexion</button></div>
+<section id="appCard" class="card hidden"><div class="row"><div><h2 style="margin:0">Tableau de bord développeur</h2><p id="accountLabel" class="muted"></p></div><div class="row" style="justify-content:flex-end;gap:8px"><a class="back-link" href="/fiche-bilan/">← Retour à la fiche bilan</a><button id="logoutBtn" class="secondary">Déconnexion</button></div></div>
 <div class="nav"><button class="active" data-tab="notes">Notes</button><button data-tab="maintenance" disabled title="À configurer après création de la table de paramètres">Maintenance (à préparer)</button></div>
 <div id="notesTab"><h2>Mes notes</h2><div class="warning">Les notes sont stockées dans Supabase. N’y inscris aucune donnée personnelle ou médicale de victime.</div>
 <label for="noteTitle">Titre</label><input id="noteTitle" maxlength="160" placeholder="Ex. Amélioration à prévoir">
@@ -71,7 +73,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 const $ = id => document.getElementById(id);
 let editingId = null;
-const NOTE_STATUSES = ['À étudier', 'En cours', 'Fait', 'Abandonné', 'Refusé'];
+const NOTE_STATUSES = ['À étudier', 'En cours', 'Fait', 'Terminé', 'Abandonné', 'Refusé'];
 let selectedNoteStatus = 'À étudier';
 // Cette URL doit rester autorisée dans Supabase > Authentication > URL Configuration.
 // Elle sera utilisable dès que developer/ sera publié sur le domaine de l'application.
@@ -137,7 +139,7 @@ async function loadNotes(){
   message('notesStatus',data.length?data.length+' note(s).':'Aucune note pour le moment.');
   $('notesList').innerHTML='';
   for(const note of data){
-    const currentStatus=note.status==='Terminé'?'Fait':(NOTE_STATUSES.includes(note.status)?note.status:'À étudier');
+    const currentStatus=NOTE_STATUSES.includes(note.status)?note.status:'À étudier';
     const article=document.createElement('article');article.className='note';
     const h=document.createElement('h3');h.textContent=note.title||'Sans titre';
     const badge=document.createElement('span');badge.className='note-status-badge';badge.dataset.status=currentStatus;badge.textContent=currentStatus;
@@ -203,4 +205,18 @@ db.auth.getSession().then(({data,error})=>{
   if(error){message('loginStatus','Impossible de vérifier la session : '+error.message,true);return;}
   if(!recoveryMode) showSession(data.session);
 });
+</script>
+<script>
+// Enregistre le service worker unique du site et vérifie sa mise à jour à l’ouverture.
+// Le service worker racine applique la même stratégie réseau que le portail et la fiche bilan.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await registration.update();
+    } catch (error) {
+      console.warn('Vérification des mises à jour indisponible :', error);
+    }
+  });
+}
 </script></body></html>
