@@ -403,40 +403,38 @@
 .theme-switch button{min-width:34px;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:#fff;font:700 12px system-ui;cursor:pointer}
 .theme-switch button[aria-pressed="true"]{background:#fff;color:#173b70;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 @media screen{
-html[data-theme="dark"] body{background:#10151e!important;color:#edf2f8!important}
-html[data-theme="dark"] .wrap{color:#edf2f8}
-html[data-theme="dark"] #bilan,
-html[data-theme="dark"] .info-card,
-html[data-theme="dark"] .notice,
-html[data-theme="dark"] .info-dialog .info-card{background:#192230!important;color:#edf2f8!important;border-color:#354255!important}
-html[data-theme="dark"] #bilan .section-title,
-html[data-theme="dark"] #bilan .section-header,
-html[data-theme="dark"] #bilan h2,
-html[data-theme="dark"] #bilan h3{color:#fff}
+html[data-theme="dark"] body{background:#101722!important;color:#e8eef5!important}
+html[data-theme="dark"] .wrap{color:#e8eef5}
+html[data-theme="dark"] #bilan.sheet{background:#1b2634!important;color:#e8eef5!important;border-color:#344456!important;box-shadow:0 2px 14px rgba(0,0,0,.25)}
+html[data-theme="dark"] #bilan .sheethead h2{color:#f4f7fb!important}
+html[data-theme="dark"] #bilan .org{color:#b8c5d3!important}
+html[data-theme="dark"] #bilan .panel{background:#202d3c!important;border-color:#3a4a5d!important}
+html[data-theme="dark"] #bilan .panel-row{background:#202d3c!important;border-color:#3a4a5d!important}
+html[data-theme="dark"] #bilan .section{background:#354457!important;color:#f5f8fc!important}
+html[data-theme="dark"] #bilan .field label,
+html[data-theme="dark"] #bilan .group label,
 html[data-theme="dark"] #bilan label,
-html[data-theme="dark"] #bilan small,
-html[data-theme="dark"] #bilan .muted{color:#b7c3d2}
+html[data-theme="dark"] #bilan .muted,
+html[data-theme="dark"] #bilan .footer{color:#c3cfdb!important}
+html[data-theme="dark"] #bilan .checks label{color:#e0e7ef!important}
+html[data-theme="dark"] #bilan .field input,
+html[data-theme="dark"] #bilan .field select,
+html[data-theme="dark"] #bilan .field textarea,
 html[data-theme="dark"] #bilan input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="dark"] #bilan select,
-html[data-theme="dark"] #bilan textarea,
-html[data-theme="dark"] .info-card input,
-html[data-theme="dark"] .info-card select,
-html[data-theme="dark"] .info-card textarea{background:#111a26!important;color:#edf2f8!important;border-color:#435166!important}
+html[data-theme="dark"] #bilan textarea{background:#111c29!important;color:#f0f4f8!important;border:1px solid #526276!important}
 html[data-theme="dark"] #bilan input::placeholder,
-html[data-theme="dark"] #bilan textarea::placeholder{color:#9aa8b9}
-html[data-theme="dark"] #bilan fieldset,
-html[data-theme="dark"] #bilan .field,
-html[data-theme="dark"] #bilan .form-row,
-html[data-theme="dark"] #bilan .panel,
-html[data-theme="dark"] #bilan .subsection{border-color:#354255!important}
-html[data-theme="dark"] .actions .btn.secondary,
-html[data-theme="dark"] .actions .btn:not(.primary):not(.danger){background:#263447!important;color:#edf2f8!important;border-color:#435166!important}
-html[data-theme="dark"] .info-card{color:#edf2f8!important}
+html[data-theme="dark"] #bilan textarea::placeholder{color:#aab8c7!important}
+html[data-theme="dark"] #bilan input[type="checkbox"],
+html[data-theme="dark"] #bilan input[type="radio"]{accent-color:#72b7f0}
+html[data-theme="dark"] #bilan .panel-row,
+html[data-theme="dark"] #bilan .followup-row{border-color:#3a4a5d!important}
+html[data-theme="dark"] .actions .btn.secondary{background:#263548!important;color:#edf3f9!important;border-color:#46586d!important}
+html[data-theme="dark"] .info-card{background:#1b2634!important;color:#edf3f9!important;border-color:#3a4a5d!important}
+html[data-theme="dark"] .info-card h2{color:#f4f7fb!important}
 html[data-theme="dark"] .info-card p,
-html[data-theme="dark"] .info-card li{color:#d2dbe6}
-html[data-theme="dark"] #bilan .body-map-panel,
-html[data-theme="dark"] #bilan .body-map-wrap{background:#202c3b!important;border-color:#435166!important}
-html[data-theme="dark"] #bilan .body-map-zone:not(.is-selected){fill:#aeb9c7;stroke:#e1e7ef}
+html[data-theme="dark"] .info-card li,
+html[data-theme="dark"] .info-intro{color:#c3cfdb!important}
 }
 @media (max-width:620px){
  .theme-switch{margin-left:0}
@@ -844,7 +842,6 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
-<script>
 // Gestion du thème Clair / Sombre / Automatique.
 (function(){
   const root=document.documentElement;
@@ -866,5 +863,5 @@ if('serviceWorker' in navigator){
   else if(preference.addListener)preference.addListener(()=>{if(choice==='auto')applyTheme();});
   applyTheme();
 })();
-</script>
+
 </body></html>
