@@ -844,6 +844,7 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
+<script>
 // Gestion du thème Clair / Sombre / Automatique.
 (function(){
   const root=document.documentElement;
@@ -865,5 +866,5 @@ if('serviceWorker' in navigator){
   else if(preference.addListener)preference.addListener(()=>{if(choice==='auto')applyTheme();});
   applyTheme();
 })();
-
+</script>
 </body></html>
