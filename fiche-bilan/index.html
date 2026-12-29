@@ -410,6 +410,9 @@ html[data-theme="dark"] #bilan .sheethead h2{color:#f4f7fb!important}
 html[data-theme="dark"] #bilan .org{color:#b8c5d3!important}
 html[data-theme="dark"] #bilan .panel{background:#202d3c!important;border-color:#3a4a5d!important}
 html[data-theme="dark"] #bilan .panel-row{background:#202d3c!important;border-color:#3a4a5d!important}
+html[data-theme="dark"] #bilan .clinical-field{background:#202d3c!important;border-color:#526276!important;color:#edf3f9!important}
+html[data-theme="dark"] #bilan .clinical-field label{color:#c3cfdb!important}
+html[data-theme="dark"] #bilan .clinical-field textarea{background:#111c29!important;color:#f0f4f8!important;border-color:#526276!important}
 html[data-theme="dark"] #bilan .section{background:#354457!important;color:#f5f8fc!important}
 html[data-theme="dark"] #bilan .field label,
 html[data-theme="dark"] #bilan .group label,
@@ -429,6 +432,14 @@ html[data-theme="dark"] #bilan input[type="checkbox"],
 html[data-theme="dark"] #bilan input[type="radio"]{accent-color:#72b7f0}
 html[data-theme="dark"] #bilan .panel-row,
 html[data-theme="dark"] #bilan .followup-row{border-color:#3a4a5d!important}
+html[data-theme="dark"] #bilan .body-map-panel{background:#202d3c!important;border-color:#46586d!important}
+html[data-theme="dark"] #bilan .body-map-title{color:#eaf1f8!important}
+html[data-theme="dark"] #bilan .body-map-help,
+html[data-theme="dark"] #bilan .body-map-status{color:#c3cfdb!important}
+html[data-theme="dark"] #bilan .body-map-svg{background:#202d3c!important;border-radius:6px}
+html[data-theme="dark"] #bilan .body-map-svg > image{filter:invert(.88) hue-rotate(180deg) contrast(.92)}
+html[data-theme="dark"] #bilan .body-map-zone.is-selected{fill:rgba(255,85,85,.78)!important;stroke:#ff8b8b!important}
+
 html[data-theme="dark"] .actions .btn.secondary{background:#263548!important;color:#edf3f9!important;border-color:#46586d!important}
 html[data-theme="dark"] .info-card{background:#1b2634!important;color:#edf3f9!important;border-color:#3a4a5d!important}
 html[data-theme="dark"] .info-card h2{color:#f4f7fb!important}
@@ -444,6 +455,14 @@ html[data-theme="dark"] .info-intro{color:#c3cfdb!important}
  .version-tag{margin-left:auto}
 }
 
+
+/* Tension artérielle : mesures séparées pour chaque bras */
+.ta-arms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ta-arm{display:flex;align-items:center;gap:6px;min-width:0}
+.ta-arm span{font-size:12px;white-space:nowrap;color:inherit}
+.ta-arm input{width:calc(50% - 12px);min-width:0}
+.ta-arm b{font-weight:600}
+@media(max-width:620px){.ta-arms{grid-template-columns:1fr}.ta-arm input{flex:1;width:auto}}
 </style></head>
 <body>
 <header class="top">
@@ -565,13 +584,13 @@ html[data-theme="dark"] .info-intro{color:#c3cfdb!important}
 <label><input type="checkbox" name="motif" value="Accident de la peau"> Accident de la peau</label><label><input type="checkbox" name="motif" value="Traumatisme"> Traumatisme</label><label><input type="checkbox" name="motif" value="Malaise"> Malaise</label><label><input type="checkbox" name="motif" value="Maladie"> Maladie</label><label><input type="checkbox" name="motif" value="Intoxication"> Intoxication</label><label><input type="checkbox" name="motif" value="Noyade"> Noyade</label><label><input type="checkbox" name="motif" value="Autres"> Autres</label></div></div></div>
 <div class="panel-row"><div class="field"><label>Échelle de la douleur</label><div class="checks"><label><input type="radio" name="douleur" value="1"> 1</label><label><input type="radio" name="douleur" value="2"> 2</label><label><input type="radio" name="douleur" value="3"> 3</label><label><input type="radio" name="douleur" value="4"> 4</label><label><input type="radio" name="douleur" value="5"> 5</label><label><input type="radio" name="douleur" value="6"> 6</label><label><input type="radio" name="douleur" value="7"> 7</label><label><input type="radio" name="douleur" value="8"> 8</label><label><input type="radio" name="douleur" value="9"> 9</label><label><input type="radio" name="douleur" value="10"> 10</label></div></div></div>
 <div class="panel-row"><div class="grid">
-<div class="field"><label for="sat">SAT O² / %</label><input id="sat" name="sat"></div><div class="field"><label for="fc">FC /min</label><input id="fc" name="fc"></div><div class="field"><label for="fr">FR /min</label><input id="fr" name="fr"></div><div class="field"><label for="temperature">T°</label><input id="temperature" name="temperature"></div>
-<div class="field" style="grid-column:span 2"><label for="ta">Tension artérielle</label><input id="ta" name="ta"></div><div class="field" style="grid-column:span 2"><label for="glycemie">Glycémie en g/l</label><input id="glycemie" name="glycemie"></div>
+<div class="field"><label for="sat">SAT O² / %</label><input id="sat" name="sat" type="number" inputmode="numeric" min="0" max="100" step="1"></div><div class="field"><label for="fc">FC /min</label><input id="fc" name="fc" type="number" inputmode="numeric" min="0" step="1"></div><div class="field"><label for="fr">FR /min</label><input id="fr" name="fr" type="number" inputmode="numeric" min="0" step="1"></div><div class="field"><label for="temperature">T°</label><input id="temperature" name="temperature" type="number" inputmode="decimal" step="0.1"></div>
+<div class="field" style="grid-column:span 2"><label>Tension artérielle (mmHg)</label><div class="ta-arms"><div class="ta-arm"><span>Bras droit</span><input id="ta_droit_sys" name="ta_droit_sys" type="number" inputmode="numeric" min="0" step="1" placeholder="Systolique"><b>/</b><input id="ta_droit_dia" name="ta_droit_dia" type="number" inputmode="numeric" min="0" step="1" placeholder="Diastolique"></div><div class="ta-arm"><span>Bras gauche</span><input id="ta_gauche_sys" name="ta_gauche_sys" type="number" inputmode="numeric" min="0" step="1" placeholder="Systolique"><b>/</b><input id="ta_gauche_dia" name="ta_gauche_dia" type="number" inputmode="numeric" min="0" step="1" placeholder="Diastolique"></div></div></div><div class="field" style="grid-column:span 2"><label for="glycemie">Glycémie en g/l</label><input id="glycemie" name="glycemie" type="number" inputmode="decimal" min="0" step="0.01"></div>
 </div></div>
 <div class="clinical-layout">
   <div class="clinical-notes">
     <div class="field clinical-field"><label for="circonstances">Circonstance / Plaintes (P.Q.R.S.T)</label><textarea id="circonstances" name="circonstances"></textarea></div>
-    <div class="field clinical-field"><label for="antecedents">Antécédents</label><textarea id="antecedents" name="antecedents"></textarea></div>
+    <div class="field clinical-field"><label for="antecedents">Antécédents (MHTAF)</label><textarea id="antecedents" name="antecedents"></textarea></div>
     <div class="field clinical-field"><label for="gestes">Gestes effectués</label><textarea id="gestes" name="gestes"></textarea></div>
     <div class="field clinical-field"><label for="observations">Observation</label><textarea id="observations" name="observations"></textarea></div>
   </div>
@@ -842,6 +861,7 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
+<script>
 // Gestion du thème Clair / Sombre / Automatique.
 (function(){
   const root=document.documentElement;
@@ -863,5 +883,5 @@ if('serviceWorker' in navigator){
   else if(preference.addListener)preference.addListener(()=>{if(choice==='auto')applyTheme();});
   applyTheme();
 })();
-
+</script>
 </body></html>
