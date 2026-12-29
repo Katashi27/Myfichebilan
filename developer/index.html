@@ -37,6 +37,14 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 .note-status-actions .note-status-btn{font-size:12px;padding:6px 9px}
 .note-status-help{font-size:13px;color:var(--muted);margin:4px 0 8px}
 
+
+.retex-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;margin-left:5px;border-radius:999px;background:#d83a3a;color:#fff;font-size:12px;font-weight:850}
+.retex-item{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#0d2440}
+.retex-item h3{margin:0 0 5px}.retex-item p{white-space:pre-wrap;overflow-wrap:anywhere}
+.retex-meta{font-size:12px;color:var(--muted)}.retex-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.retex-actions button{margin:0;padding:8px 11px;font-size:13px}
+.retex-state{display:inline-block;padding:3px 9px;border-radius:999px;background:#244d70;color:#e2f2ff;font-size:12px;font-weight:800}
+
 </style>
 </head>
 <body><main>
@@ -56,7 +64,7 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="recoveryStatus" class="status" role="status"></div>
 </div></section>
 <section id="appCard" class="card hidden"><div class="row"><div><h2 style="margin:0">Tableau de bord développeur</h2><p id="accountLabel" class="muted"></p></div><div class="row" style="justify-content:flex-end;gap:8px"><a class="back-link" href="/fiche-bilan/">← Retour à la fiche bilan</a><button id="logoutBtn" class="secondary">Déconnexion</button></div></div>
-<div class="nav"><button class="active" type="button" data-tab="notes">Notes</button><button type="button" data-tab="maintenance">Maintenance</button></div>
+<div class="nav"><button class="active" type="button" data-tab="notes">Notes</button><button type="button" data-tab="retex">Retours d’expérience <span id="retexUnreadBadge" class="retex-unread-badge hidden">0</span></button><button type="button" data-tab="maintenance">Maintenance</button></div>
 <div id="notesTab"><h2>Mes notes</h2><div class="warning">Les notes sont stockées dans Supabase. N’y inscris aucune donnée personnelle ou médicale de victime.</div>
 <label for="noteTitle">Titre</label><input id="noteTitle" maxlength="160" placeholder="Ex. Amélioration à prévoir">
 <label for="noteContent">Contenu</label><textarea id="noteContent" placeholder="Écris ta note ici…"></textarea>
@@ -64,6 +72,17 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="noteStatusPicker" class="note-status-picker" role="group" aria-label="Choisir le statut de la note"></div>
 <p class="note-status-help">Tu pourras aussi changer le statut directement depuis chaque note.</p>
 <button id="saveNoteBtn">Ajouter la note</button><div id="notesStatus" class="status" role="status"></div><div id="notesList"></div></div>
+
+<div id="retexTab" class="hidden">
+<h2>Retours d’expérience</h2>
+<p class="muted">Les retours envoyés depuis le portail My Fiche Bilan apparaissent ici. N’y conserve aucune donnée personnelle ou médicale de victime.</p>
+<div class="row" style="justify-content:flex-start;margin:10px 0">
+<button id="refreshRetexBtn" class="secondary" type="button">Actualiser les retours</button>
+<strong id="retexSummary" class="muted"></strong>
+</div>
+<div id="retexStatus" class="status" role="status" aria-live="polite"></div>
+<div id="retexList"></div>
+</div>
 <div id="maintenanceTab" class="hidden">
 <h2>Gestion de la maintenance</h2>
 <div class="warning">Lorsque la maintenance est activée, le portail d’accueil et la fiche bilan affichent la page de maintenance. L’espace développeur reste accessible pour te permettre de rétablir le site.</div>
@@ -106,7 +125,7 @@ function isAdmin(user){return !!user && user.id===ADMIN_USER_ID}
 async function showSession(session){
   if(!session){$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');return}
   if(!isAdmin(session.user)){await db.auth.signOut();$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');message('loginStatus','Ce compte n’est pas autorisé à accéder à l’espace développeur.',true);return}
-  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();await loadMaintenanceStatus();
+  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();await loadMaintenanceStatus();await refreshRetexBadge();
 }
 $('forgotBtn').addEventListener('click',async()=>{
   const email=$('email').value.trim();
@@ -201,9 +220,63 @@ document.querySelectorAll('.nav [data-tab]').forEach(button=>{
     document.querySelectorAll('.nav [data-tab]').forEach(item=>item.classList.toggle('active',item===button));
     $('notesTab').classList.toggle('hidden',tab!=='notes');
     $('maintenanceTab').classList.toggle('hidden',tab!=='maintenance');
+    $('retexTab').classList.toggle('hidden',tab!=='retex');
     if(tab==='maintenance') loadMaintenanceStatus();
+    if(tab==='retex') loadRetex();
   });
 });
+
+const RETEX_STATUSES = ['Nouveau','Lu','En cours','Traité'];
+async function loadRetex(){
+  message('retexStatus','Chargement des retours…');
+  const {data,error}=await db.from('retex_feedback')
+    .select('id,feedback_type,sender_name,message,status,created_at')
+    .order('created_at',{ascending:false});
+  if(error){message('retexStatus','Lecture impossible : '+error.message,true);return;}
+  const unread=data.filter(item=>(item.status||'Nouveau')==='Nouveau').length;
+  $('retexUnreadBadge').textContent=String(unread);
+  $('retexUnreadBadge').classList.toggle('hidden',unread===0);
+  $('retexSummary').textContent=data.length+' retour(s) · '+unread+' nouveau(x)';
+  $('retexList').innerHTML='';
+  message('retexStatus',data.length?'':'Aucun retour d’expérience pour le moment.');
+  for(const item of data){
+    const article=document.createElement('article');article.className='retex-item';
+    const title=document.createElement('h3');title.textContent=item.feedback_type||'Retour d’expérience';
+    const state=document.createElement('span');state.className='retex-state';state.textContent=item.status||'Nouveau';
+    const meta=document.createElement('div');meta.className='retex-meta';
+    const when=item.created_at?new Date(item.created_at).toLocaleString('fr-FR'):'Date inconnue';
+    meta.textContent=(item.sender_name?item.sender_name+' · ':'Anonyme · ')+when;
+    const body=document.createElement('p');body.textContent=item.message||'';
+    const actions=document.createElement('div');actions.className='retex-actions';
+    for(const nextStatus of RETEX_STATUSES){
+      const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=nextStatus;
+      button.disabled=(item.status||'Nouveau')===nextStatus;
+      button.addEventListener('click',()=>updateRetexStatus(item.id,nextStatus));
+      actions.append(button);
+    }
+    const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='Supprimer';
+    del.addEventListener('click',()=>deleteRetex(item.id));
+    actions.append(del);article.append(title,state,meta,body,actions);$('retexList').append(article);
+  }
+}
+async function updateRetexStatus(id,status){
+  if(!RETEX_STATUSES.includes(status))return;
+  const {error}=await db.from('retex_feedback').update({status}).eq('id',id);
+  if(error){message('retexStatus','Mise à jour impossible : '+error.message,true);return;}
+  await loadRetex();
+}
+async function deleteRetex(id){
+  if(!confirm('Supprimer définitivement ce retour d’expérience ?'))return;
+  const {error}=await db.from('retex_feedback').delete().eq('id',id);
+  if(error){message('retexStatus','Suppression impossible : '+error.message,true);return;}
+  await loadRetex();message('retexStatus','Retour supprimé.');
+}
+$('refreshRetexBtn').addEventListener('click',loadRetex);
+async function refreshRetexBadge(){
+  const {count,error}=await db.from('retex_feedback').select('id',{count:'exact',head:true}).eq('status','Nouveau');
+  if(!error){$('retexUnreadBadge').textContent=String(count||0);$('retexUnreadBadge').classList.toggle('hidden',!count);}
+}
+
 function renderMaintenanceState(enabled){
   maintenanceEnabled=!!enabled;
   const badge=$('maintenanceState');
