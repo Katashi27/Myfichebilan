@@ -76,6 +76,13 @@ main{max-width:920px;margin:0 auto}.brand{display:flex;align-items:center;gap:14
 <div id="retexTab" class="hidden">
 <h2>Retours d’expérience</h2>
 <p class="muted">Les retours envoyés depuis le portail My Fiche Bilan apparaissent ici. N’y conserve aucune donnée personnelle ou médicale de victime.</p>
+<div class="card" style="background:#0d2440;margin:14px 0;padding:16px">
+<h3 style="margin:0 0 6px">Notifications sur cet appareil</h3>
+<p class="muted">Active les alertes pour recevoir un message lorsqu’un nouveau RETEX est envoyé. À faire séparément sur l’iPhone et sur la tablette.</p>
+<button id="enablePushBtn" type="button">Activer les notifications</button>
+<button id="disablePushBtn" class="secondary" type="button">Désactiver sur cet appareil</button>
+<div id="pushStatus" class="status" role="status" aria-live="polite"></div>
+</div>
 <div class="row" style="justify-content:flex-start;margin:10px 0">
 <button id="refreshRetexBtn" class="secondary" type="button">Actualiser les retours</button>
 <strong id="retexSummary" class="muted"></strong>
@@ -125,7 +132,7 @@ function isAdmin(user){return !!user && user.id===ADMIN_USER_ID}
 async function showSession(session){
   if(!session){$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');return}
   if(!isAdmin(session.user)){await db.auth.signOut();$('loginCard').classList.remove('hidden');$('appCard').classList.add('hidden');message('loginStatus','Ce compte n’est pas autorisé à accéder à l’espace développeur.',true);return}
-  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();await loadMaintenanceStatus();await refreshRetexBadge();
+  $('loginCard').classList.add('hidden');$('appCard').classList.remove('hidden');$('accountLabel').textContent='Connecté : '+(session.user.email||'administrateur');await loadNotes();await loadMaintenanceStatus();await refreshRetexBadge();try{await updatePushButtons();}catch(e){console.warn("État des notifications indisponible",e);}if(new URLSearchParams(location.search).get('tab')==='retex'){const retexButton=document.querySelector('.nav [data-tab="retex"]');if(retexButton)retexButton.click();}
 }
 $('forgotBtn').addEventListener('click',async()=>{
   const email=$('email').value.trim();
@@ -225,6 +232,67 @@ document.querySelectorAll('.nav [data-tab]').forEach(button=>{
     if(tab==='retex') loadRetex();
   });
 });
+
+// Notifications Web Push — abonnement indépendant pour chaque appareil.
+const VAPID_PUBLIC_KEY = 'BG-tVn4QnyvQQGxyo1naYav3he4gf5RVTZnNgGoAIZNKR1I27t0qwvyTJ3BwT5JEj9blAfOXw9yxullc625bowE';
+function urlBase64ToUint8Array(value){
+  const padding='='.repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/');
+  const raw=atob(base64);const output=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)output[i]=raw.charCodeAt(i);
+  return output;
+}
+function pushSupported(){return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;}
+async function enablePush(){
+  const button=$('enablePushBtn');button.disabled=true;
+  try{
+    if(!pushSupported())throw new Error('Les notifications Web Push ne sont pas prises en charge par ce navigateur. Vérifie que MFB DEV est bien installé sur l’écran d’accueil et que le système est à jour.');
+    const {data:{user},error:userError}=await db.auth.getUser();
+    if(userError||!isAdmin(user))throw new Error('Connecte-toi avec le compte développeur autorisé.');
+    if(!window.isSecureContext)throw new Error('Les notifications nécessitent une connexion HTTPS.');
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted')throw new Error('Autorisation refusée. Autorise les notifications dans les réglages de ton appareil puis réessaie.');
+    const registration=await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription){subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});}
+    const json=subscription.toJSON();
+    if(!json.keys?.p256dh||!json.keys?.auth)throw new Error('Le navigateur n’a pas fourni les clés nécessaires à l’abonnement.');
+    const deviceLabel=(/iPhone|iPad|iPod/.test(navigator.userAgent)?'Apple':'')+' '+(navigator.userAgent.includes('Android')?'Android':'')+' '+(navigator.userAgent.includes('Windows')?'Windows':'')+' '+(navigator.userAgent.includes('Mac')?'macOS':'');
+    const {error}=await db.from('push_subscriptions').upsert({endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth,device_label:deviceLabel.trim()||'Appareil',updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+    if(error)throw error;
+    message('pushStatus','Notifications activées sur cet appareil. Tu peux refaire la même opération sur ton autre appareil.');
+    await updatePushButtons();
+  }catch(error){message('pushStatus','Activation impossible : '+(error?.message||String(error)),true);}
+  finally{button.disabled=false;}
+}
+async function disablePush(){
+  $('disablePushBtn').disabled=true;
+  try{
+    if(!pushSupported())throw new Error('Les notifications ne sont pas disponibles dans ce navigateur.');
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    if(!subscription){message('pushStatus','Aucun abonnement actif sur cet appareil.');return;}
+    const endpoint=subscription.endpoint;
+    const {error}=await db.from('push_subscriptions').delete().eq('endpoint',endpoint);
+    if(error)throw error;
+    await subscription.unsubscribe();
+    message('pushStatus','Notifications désactivées sur cet appareil.');
+    await updatePushButtons();
+  }catch(error){message('pushStatus','Désactivation impossible : '+(error?.message||String(error)),true);}
+  finally{$('disablePushBtn').disabled=false;}
+}
+async function updatePushButtons(){
+  if(!pushSupported()){$('enablePushBtn').disabled=true;$('disablePushBtn').disabled=true;message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push.');return;}
+  const registration=await navigator.serviceWorker.ready;
+  const subscription=await registration.pushManager.getSubscription();
+  $('enablePushBtn').textContent=subscription?'Notifications déjà activées':'Activer les notifications';
+  $('enablePushBtn').disabled=!!subscription;
+  $('disablePushBtn').disabled=!subscription;
+  if(Notification.permission==='denied')message('pushStatus','Les notifications sont bloquées dans les réglages du navigateur ou de l’appareil.',true);
+  else if(subscription)message('pushStatus','Un abonnement est déjà actif sur cet appareil.');
+}
+$('enablePushBtn').addEventListener('click',enablePush);
+$('disablePushBtn').addEventListener('click',disablePush);
 
 const RETEX_STATUSES = ['Nouveau','Lu','En cours','Traité'];
 async function loadRetex(){

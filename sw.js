@@ -1,11 +1,12 @@
-
-const CACHE_NAME = "myfichebilan-site-v5";
+const CACHE_NAME = "myfichebilan-site-v6";
 const ROOT = new URL("/", self.location.origin);
 
+// Installation
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
 });
 
+// Activation et nettoyage de l'ancien cache
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
@@ -23,6 +24,68 @@ self.addEventListener("activate", event => {
   })());
 });
 
+// Réception des notifications RETEX
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let payload = {};
+
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch {
+      payload = {
+        body: event.data ? event.data.text() : ""
+      };
+    }
+
+    await self.registration.showNotification(
+      payload.title || "Nouveau RETEX",
+      {
+        body: payload.body || "Un nouveau retour d'expérience a été envoyé sur My Fiche Bilan.",
+        tag: payload.tag || "mfb-retex",
+        renotify: true,
+        data: {
+          url: payload.url || "/developer/?tab=retex"
+        }
+      }
+    );
+  })());
+});
+
+// Clic sur la notification : ouverture de MFB DEV
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+
+  event.waitUntil((async () => {
+    const requestedUrl = new URL(
+      event.notification.data?.url || "/developer/?tab=retex",
+      self.location.origin
+    );
+
+    const targetUrl = requestedUrl.origin === self.location.origin
+      ? requestedUrl.href
+      : new URL("/developer/?tab=retex", self.location.origin).href;
+
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    });
+
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin)) {
+        if (typeof client.navigate === "function") {
+          await client.navigate(targetUrl);
+        }
+
+        await client.focus();
+        return;
+      }
+    }
+
+    await self.clients.openWindow(targetUrl);
+  })());
+});
+
+// Fonctionnement hors connexion conservé
 self.addEventListener("fetch", event => {
   const request = event.request;
 
