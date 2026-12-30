@@ -281,18 +281,59 @@ async function disablePush(){
   }catch(error){message('pushStatus','Désactivation impossible : '+(error?.message||String(error)),true);}
   finally{$('disablePushBtn').disabled=false;}
 }
+async function getCurrentPushSubscription(){
+  if(!pushSupported()) return null;
+  // Récupère explicitement l'enregistrement du service worker du site,
+  // puis utilise ready comme solution de repli.
+  let registration = await navigator.serviceWorker.getRegistration('/');
+  if(!registration) registration = await navigator.serviceWorker.ready;
+  if(!registration?.pushManager) return null;
+  return await registration.pushManager.getSubscription();
+}
 async function updatePushButtons(){
-  if(!pushSupported()){$('enablePushBtn').disabled=true;$('disablePushBtn').disabled=true;message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push.');return;}
-  const registration=await navigator.serviceWorker.ready;
-  const subscription=await registration.pushManager.getSubscription();
-  $('enablePushBtn').textContent=subscription?'Notifications déjà activées':'Activer les notifications';
-  $('enablePushBtn').disabled=!!subscription;
-  $('disablePushBtn').disabled=!subscription;
-  if(Notification.permission==='denied')message('pushStatus','Les notifications sont bloquées dans les réglages du navigateur ou de l’appareil.',true);
-  else if(subscription)message('pushStatus','Un abonnement est déjà actif sur cet appareil.');
+  const enableButton=$('enablePushBtn');
+  const disableButton=$('disablePushBtn');
+  if(!pushSupported()){
+    enableButton.disabled=true;
+    disableButton.disabled=true;
+    enableButton.textContent='Notifications indisponibles';
+    message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push.',true);
+    return;
+  }
+  enableButton.disabled=true;
+  disableButton.disabled=true;
+  try{
+    const subscription=await getCurrentPushSubscription();
+    const active=!!subscription;
+    enableButton.textContent=active?'Notifications déjà activées':'Activer les notifications';
+    enableButton.disabled=active;
+    disableButton.disabled=!active;
+    if(Notification.permission==='denied'){
+      message('pushStatus','Les notifications sont bloquées dans les réglages du navigateur ou de l’appareil.',true);
+    }else if(active){
+      message('pushStatus','Abonnement actif sur cet appareil. Les notifications peuvent arriver même lorsque MFB DEV est fermé.');
+    }else if(Notification.permission==='granted'){
+      message('pushStatus','Autorisation accordée, mais aucun abonnement Web Push actif n’a été retrouvé sur cet appareil. Appuie sur « Activer les notifications » pour le recréer.');
+    }else{
+      message('pushStatus','Les notifications ne sont pas encore activées sur cet appareil.');
+    }
+  }catch(error){
+    enableButton.disabled=false;
+    disableButton.disabled=true;
+    message('pushStatus','Vérification des notifications impossible : '+(error?.message||String(error)),true);
+  }
 }
 $('enablePushBtn').addEventListener('click',enablePush);
 $('disablePushBtn').addEventListener('click',disablePush);
+
+// Recontrôle l'abonnement lorsque la PWA revient au premier plan ou est rouverte.
+window.addEventListener('pageshow',()=>{updatePushButtons().catch(console.warn);});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible') updatePushButtons().catch(console.warn);
+});
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+  updatePushButtons().catch(console.warn);
+});
 
 const RETEX_STATUSES = ['Nouveau','Lu','En cours','Traité'];
 async function loadRetex(){
