@@ -283,10 +283,12 @@ async function disablePush(){
 }
 async function getCurrentPushSubscription(){
   if(!pushSupported()) return null;
-  // Récupère explicitement l'enregistrement du service worker du site,
-  // puis utilise ready comme solution de repli.
-  let registration = await navigator.serviceWorker.getRegistration('/');
-  if(!registration) registration = await navigator.serviceWorker.ready;
+  // Ne pas attendre indéfiniment le service worker : sur iOS, une
+  // installation PWA peut mettre du temps à terminer son initialisation.
+  const registration = await Promise.race([
+    navigator.serviceWorker.getRegistration().then(async current => current || await navigator.serviceWorker.ready),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Le service worker ne répond pas encore. Ferme puis rouvre MFB DEV et réessaie.')), 8000))
+  ]);
   if(!registration?.pushManager) return null;
   return await registration.pushManager.getSubscription();
 }
@@ -297,11 +299,14 @@ async function updatePushButtons(){
     enableButton.disabled=true;
     disableButton.disabled=true;
     enableButton.textContent='Notifications indisponibles';
-    message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push.',true);
+    message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push. Ouvre MFB DEV depuis son icône installée sur l’écran d’accueil.',true);
     return;
   }
-  enableButton.disabled=true;
-  disableButton.disabled=true;
+  // Garder les boutons utilisables même si la vérification du SW bloque.
+  enableButton.disabled=false;
+  disableButton.disabled=false;
+  enableButton.textContent='Activer les notifications';
+  disableButton.textContent='Désactiver sur cet appareil';
   try{
     const subscription=await getCurrentPushSubscription();
     const active=!!subscription;
@@ -309,18 +314,19 @@ async function updatePushButtons(){
     enableButton.disabled=active;
     disableButton.disabled=!active;
     if(Notification.permission==='denied'){
-      message('pushStatus','Les notifications sont bloquées dans les réglages du navigateur ou de l’appareil.',true);
+      message('pushStatus','Les notifications sont bloquées dans les réglages iOS ou du navigateur. Vérifie Réglages > Notifications > MFB DEV.',true);
     }else if(active){
-      message('pushStatus','Abonnement actif sur cet appareil. Les notifications peuvent arriver même lorsque MFB DEV est fermé.');
+      message('pushStatus','Abonnement Web Push actif sur cet appareil.');
     }else if(Notification.permission==='granted'){
-      message('pushStatus','Autorisation accordée, mais aucun abonnement Web Push actif n’a été retrouvé sur cet appareil. Appuie sur « Activer les notifications » pour le recréer.');
+      message('pushStatus','Autorisation accordée, mais aucun abonnement Web Push actif n’a été retrouvé. Appuie sur « Activer les notifications » pour le créer.');
     }else{
       message('pushStatus','Les notifications ne sont pas encore activées sur cet appareil.');
     }
   }catch(error){
+    // Une erreur de lecture ne doit jamais laisser les deux actions bloquées.
     enableButton.disabled=false;
-    disableButton.disabled=true;
-    message('pushStatus','Vérification des notifications impossible : '+(error?.message||String(error)),true);
+    disableButton.disabled=false;
+    message('pushStatus','Vérification incomplète : '+(error?.message||String(error))+' Tu peux quand même essayer « Activer les notifications ».',true);
   }
 }
 $('enablePushBtn').addEventListener('click',enablePush);
