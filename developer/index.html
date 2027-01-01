@@ -252,7 +252,7 @@ async function enablePush(){
     if(!window.isSecureContext)throw new Error('Les notifications nécessitent une connexion HTTPS.');
     const permission=await Notification.requestPermission();
     if(permission!=='granted')throw new Error('Autorisation refusée. Autorise les notifications dans les réglages de ton appareil puis réessaie.');
-    const registration=await navigator.serviceWorker.ready;
+    const registration=await getPushServiceWorkerRegistration();
     let subscription=await registration.pushManager.getSubscription();
     if(!subscription){subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});}
     const json=subscription.toJSON();
@@ -269,7 +269,7 @@ async function disablePush(){
   $('disablePushBtn').disabled=true;
   try{
     if(!pushSupported())throw new Error('Les notifications ne sont pas disponibles dans ce navigateur.');
-    const registration=await navigator.serviceWorker.ready;
+    const registration=await getPushServiceWorkerRegistration();
     const subscription=await registration.pushManager.getSubscription();
     if(!subscription){message('pushStatus','Aucun abonnement actif sur cet appareil.');return;}
     const endpoint=subscription.endpoint;
@@ -281,15 +281,24 @@ async function disablePush(){
   }catch(error){message('pushStatus','Désactivation impossible : '+(error?.message||String(error)),true);}
   finally{$('disablePushBtn').disabled=false;}
 }
+async function getPushServiceWorkerRegistration(){
+  if(!('serviceWorker' in navigator)) {
+    throw new Error('Ce navigateur ne prend pas en charge les service workers.');
+  }
+  // Enregistre explicitement le service worker commun du site.
+  // Le script est à la racine : il peut contrôler /developer/ et /fiche-bilan/.
+  const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  // Attend que le navigateur ait activé un worker pour cette origine.
+  const readyRegistration = await navigator.serviceWorker.ready;
+  const usableRegistration = readyRegistration || registration;
+  if(!usableRegistration?.pushManager) {
+    throw new Error('Le service worker est enregistré, mais son gestionnaire de notifications est indisponible.');
+  }
+  return usableRegistration;
+}
 async function getCurrentPushSubscription(){
   if(!pushSupported()) return null;
-  // Ne pas attendre indéfiniment le service worker : sur iOS, une
-  // installation PWA peut mettre du temps à terminer son initialisation.
-  const registration = await Promise.race([
-    navigator.serviceWorker.getRegistration().then(async current => current || await navigator.serviceWorker.ready),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Le service worker ne répond pas encore. Ferme puis rouvre MFB DEV et réessaie.')), 8000))
-  ]);
-  if(!registration?.pushManager) return null;
+  const registration = await getPushServiceWorkerRegistration();
   return await registration.pushManager.getSubscription();
 }
 async function updatePushButtons(){
@@ -299,14 +308,11 @@ async function updatePushButtons(){
     enableButton.disabled=true;
     disableButton.disabled=true;
     enableButton.textContent='Notifications indisponibles';
-    message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push. Ouvre MFB DEV depuis son icône installée sur l’écran d’accueil.',true);
+    message('pushStatus','Ce navigateur ne prend pas en charge les notifications Web Push.',true);
     return;
   }
-  // Garder les boutons utilisables même si la vérification du SW bloque.
-  enableButton.disabled=false;
-  disableButton.disabled=false;
-  enableButton.textContent='Activer les notifications';
-  disableButton.textContent='Désactiver sur cet appareil';
+  enableButton.disabled=true;
+  disableButton.disabled=true;
   try{
     const subscription=await getCurrentPushSubscription();
     const active=!!subscription;
@@ -314,23 +320,34 @@ async function updatePushButtons(){
     enableButton.disabled=active;
     disableButton.disabled=!active;
     if(Notification.permission==='denied'){
-      message('pushStatus','Les notifications sont bloquées dans les réglages iOS ou du navigateur. Vérifie Réglages > Notifications > MFB DEV.',true);
+      message('pushStatus','Les notifications sont bloquées dans les réglages du navigateur ou de l’appareil.',true);
     }else if(active){
-      message('pushStatus','Abonnement Web Push actif sur cet appareil.');
+      message('pushStatus','Abonnement actif sur cet appareil. Les notifications peuvent arriver même lorsque MFB DEV est fermé.');
     }else if(Notification.permission==='granted'){
-      message('pushStatus','Autorisation accordée, mais aucun abonnement Web Push actif n’a été retrouvé. Appuie sur « Activer les notifications » pour le créer.');
+      message('pushStatus','Autorisation accordée, mais aucun abonnement Web Push actif n’a été retrouvé sur cet appareil. Appuie sur « Activer les notifications » pour le recréer.');
     }else{
       message('pushStatus','Les notifications ne sont pas encore activées sur cet appareil.');
     }
   }catch(error){
-    // Une erreur de lecture ne doit jamais laisser les deux actions bloquées.
     enableButton.disabled=false;
-    disableButton.disabled=false;
-    message('pushStatus','Vérification incomplète : '+(error?.message||String(error))+' Tu peux quand même essayer « Activer les notifications ».',true);
+    disableButton.disabled=true;
+    message('pushStatus','Vérification des notifications impossible : '+(error?.message||String(error)),true);
   }
 }
 $('enablePushBtn').addEventListener('click',enablePush);
 $('disablePushBtn').addEventListener('click',disablePush);
+
+// Enregistre le service worker dès le chargement de MFB DEV.
+(async()=>{
+  try{
+    await getPushServiceWorkerRegistration();
+    await updatePushButtons();
+  }catch(error){
+    message('pushStatus','Service worker indisponible : '+(error?.message||String(error)),true);
+    $('enablePushBtn').disabled=false;
+    $('disablePushBtn').disabled=true;
+  }
+})();
 
 // Recontrôle l'abonnement lorsque la PWA revient au premier plan ou est rouverte.
 window.addEventListener('pageshow',()=>{updatePushButtons().catch(console.warn);});
